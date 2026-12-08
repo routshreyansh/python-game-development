@@ -4,10 +4,10 @@ import math
 import sys
 import array
 pygame.init()
-pygame.mixer.init(frequency=4400, size = -16, channels = 1)
+pygame.mixer.init(frequency = 44100, size = -16, channels = 1)
 width = 600
 height = 600
-window = pygame.display.set_mode(width,height)
+window = pygame.display.set_mode((width,height))
 pygame.display.set_caption("Simon Says")
 font = pygame.font.SysFont(None, 50)
 small_font = pygame.font.SysFont(None, 50)
@@ -22,7 +22,7 @@ yellow = (255,255,0)
 pink = (255,192,203)
 brown = (165,42,42)
 #Button Rectangles
-buttons = {0:pygame.Rect(50,50,240,240), 1:pygame.Rect(310,50,240,240), 2:pygame.Rect(50,310,240,240)}
+buttons = {0:pygame.Rect(50,50,240,240), 1:pygame.Rect(310,50,240,240), 2:pygame.Rect(50,310,240,240), 3:pygame.Rect(310,310,240,240)}
 bright_colors = [red, white, orange, yellow, pink]
 dark_colors = [green, blue, purple, black, brown]
 #Sound Tones
@@ -34,9 +34,8 @@ def generate_tone(frequency, duration = 0.4, volume = 0.5):
         t = s / sample_rate
         value = int(volume * 32767 * math.sin(2*math.pi * frequency * t))
         buf.append(value)
-
-        return
-    pygame.mixer.Sound(buffer=buf)
+    sound = pygame.mixer.Sound(buffer=buf)
+    return sound
 
 sounds = [
     generate_tone(440),
@@ -51,3 +50,87 @@ score = 0
 showing_sequence = False
 game_over = False
 clock = pygame.time.Clock()
+
+#Draw Buttons
+def draw_buttons(highlight = None):
+    for i in range(4):
+        color = bright_colors[i] if i == highlight else dark_colors[i]
+        pygame.draw.rect(window, color, buttons[i], border_radius=20)
+
+#Flash Button
+def flash_button(index):
+    draw_buttons(index)
+    pygame.display.update()
+
+    sounds[index].play()
+    pygame.time.delay(400)
+
+    draw_buttons()
+    pygame.display.update()
+    pygame.time.delay(200)
+
+#Show Sequence
+def show_sequence():
+    global showing_sequence
+
+    showing_sequence = True
+    pygame.time.delay(500)
+
+    for color in sequence:
+        flash_button(color)
+
+    showing_sequence = False
+
+#Reset Game
+def reset_game():
+    global sequence, player_sequence, score, game_over
+
+    sequence=[]
+    player_sequence = []
+    score = 0
+    game_over = False
+
+running = True
+while running:
+    window.fill(purple)
+    if not game_over:
+        draw_buttons()
+        score_text = font.render("score", score, True, white)
+        window.blit(score_text, (230, 10))
+    else: 
+        game_text = font.render("game over", True, white)
+        restart_text = small_font.render("click to restart", True, white)
+        window.blit(game_text, (210, 220))
+        window.blit(restart_text, (215,280))
+    pygame.display.update()
+    if not show_sequence and not game_over:
+        if len(sequence) == 0 or len(player_sequence) == len(sequence):
+            pygame.time.delay(800)
+            player_sequence = []
+            sequence.append(random.randint(0,3))
+            show_sequence()
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+        if event.type == pygame.MOUSEBUTTONDOWN:
+
+            if game_over:
+                reset_game()
+            elif not showing_sequence:
+                for i in range(4):
+
+                    if buttons[i].collidepoint(event.pos):
+
+                        flash_button(i)
+                    player_sequence.append(i)
+
+                    if player_sequence[-1]!=sequence[len(player_sequence) - 1]:
+                        game_over = True
+                    elif len(player_sequence) == len(sequence):
+                        score += 1
+    clock.tick(60)
+pygame.quit()
+sys.exit()                
+            
